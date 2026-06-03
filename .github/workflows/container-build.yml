@@ -1,8 +1,13 @@
-name: Build and Push Release Docker Image
+name: Build and Push Docker Image
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or tag (default: main)"
+        required: false
+        default: "main"
+        type: string
 
 jobs:
   docker:
@@ -13,6 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: phax/phorm
+          ref: ${{ github.event.inputs.ref }}
           path: phorm
 
       - name: Set up QEMU
@@ -21,7 +27,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Login to DockerHub
+      - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.EAGLESSOFT_REPOSITORY_USERNAME }}
@@ -38,27 +44,27 @@ jobs:
         with:
           images: eaglessoftbv/phive-doc-validator
           tags: |
-            type=raw,value=${{ github.event.release.tag_name }}
+            type=raw,value=${{ github.event.inputs.ref }}
             type=raw,value=sha-${{ steps.commit.outputs.sha }}
             type=raw,value=latest
 
       - name: Build and push
         id: docker_build
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v6
         with:
-          push: true
           context: ./phorm
           file: ./phorm/Dockerfile
+          platforms: linux/amd64
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          platforms: linux/amd64
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Image digest
         run: echo ${{ steps.docker_build.outputs.digest }}
 
-      - name: Push Readme to Docker Hub
+      - name: Push README to Docker Hub
         continue-on-error: true
         uses: peter-evans/dockerhub-description@v4
         with:
