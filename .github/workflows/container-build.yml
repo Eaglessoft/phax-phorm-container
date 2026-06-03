@@ -21,6 +21,20 @@ jobs:
           ref: ${{ github.event.inputs.ref }}
           path: phorm
 
+      - name: Create image tag
+        id: version
+        run: |
+          REF="${{ github.event.inputs.ref }}"
+
+          if [ "$REF" = "main" ]; then
+            TAG="main-$(date -u +%Y%m%d%H%M)"
+          else
+            TAG="v${REF#phorm-}"
+          fi
+
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "Using image tag: $TAG"
+
       - name: Build WAR
         working-directory: phorm
         run: ./build-with-docker.sh clean install
@@ -34,13 +48,25 @@ jobs:
           username: ${{ secrets.EAGLESSOFT_REPOSITORY_USERNAME }}
           password: ${{ secrets.EAGLESSOFT_REPOSITORY_SECRET }}
 
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: eaglessoftbv/phax-phorm
+          tags: |
+            type=raw,value=${{ steps.version.outputs.tag }}
+            type=raw,value=latest
+
       - name: Build and push
+        id: docker_build
         uses: docker/build-push-action@v6
         with:
           context: ./phorm
           file: ./phorm/Dockerfile
           push: true
           platforms: linux/amd64
-          tags: |
-            eaglessoftbv/phive-doc-validator:${{ github.event.inputs.ref }}
-            eaglessoftbv/phive-doc-validator:latest
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Image digest
+        run: echo ${{ steps.docker_build.outputs.digest }}
