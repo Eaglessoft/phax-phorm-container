@@ -21,8 +21,9 @@ jobs:
           ref: ${{ github.event.inputs.ref }}
           path: phorm
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+      - name: Build WAR
+        working-directory: phorm
+        run: ./build-with-docker.sh clean install
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -33,42 +34,13 @@ jobs:
           username: ${{ secrets.EAGLESSOFT_REPOSITORY_USERNAME }}
           password: ${{ secrets.EAGLESSOFT_REPOSITORY_SECRET }}
 
-      - name: Get short commit SHA
-        id: commit
-        working-directory: phorm
-        run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
-
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: eaglessoftbv/phive-doc-validator
-          tags: |
-            type=raw,value=${{ github.event.inputs.ref }}
-            type=raw,value=sha-${{ steps.commit.outputs.sha }}
-            type=raw,value=latest
-
       - name: Build and push
-        id: docker_build
         uses: docker/build-push-action@v6
         with:
           context: ./phorm
           file: ./phorm/Dockerfile
-          platforms: linux/amd64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Image digest
-        run: echo ${{ steps.docker_build.outputs.digest }}
-
-      - name: Push README to Docker Hub
-        continue-on-error: true
-        uses: peter-evans/dockerhub-description@v4
-        with:
-          username: ${{ secrets.EAGLESSOFT_REPOSITORY_USERNAME }}
-          password: ${{ secrets.EAGLESSOFT_REPOSITORY_SECRET }}
-          repository: eaglessoftbv/phive-doc-validator
-          readme-filepath: ./phorm/README.md
+          platforms: linux/amd64
+          tags: |
+            eaglessoftbv/phive-doc-validator:${{ github.event.inputs.ref }}
+            eaglessoftbv/phive-doc-validator:latest
